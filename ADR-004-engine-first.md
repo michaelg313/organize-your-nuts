@@ -1,6 +1,6 @@
 # ADR-004 — Engine-First Shopping, and an Engine-and-Storage Launch
 
-**Status:** Proposed — accepted when the operator merges it
+**Status:** Accepted
 **Date:** 2026-12-23
 **Decides:** what the store sells at launch, and how a shopper gets to a kit. Changes three things settled
 earlier (listed in §4). ADR-003 is unchanged.
@@ -62,14 +62,16 @@ The returns policy is unchanged: free, any reason, 30 days.
 
 ADR-001's launch scope of 30–50 SKUs also shrinks to four engine kits and one storage product today.
 
-## 5. Open question — LS 2004–2007 has no engine kit
+## 5. LS 2004–2007 needs its own engine kit
+
+**Decided 2026-12-23: option A.** The operator will add a 2004–2007 LS engine kit before launch.
 
 `ls-gen3-late` is only tagged with products being held back. With them gone it has nothing to sell, and
 **the build refuses to publish** (ADR-001 §2.4). The 1997–2003 kit can't simply be tagged for both, because
-its head bolts are the longer version. The operator chooses one:
+its head bolts are the longer version. The options were:
 
-- **A. Add a 2004–2007 LS engine kit before launch.** *Recommended if the bolt list can be verified and the
-  parts sourced:* it keeps every vehicle now covered.
+- **A. Add a 2004–2007 LS engine kit before launch.** **Chosen.** It keeps every vehicle now covered. The bolt list must be
+  verified, and the parts sourced, before the kit is stocked.
 - **B. Leave LS 2004–2007 out at launch.** Remove the platform and its vehicle rules from the repo and restore
   them when the kit exists. Those vehicles disappear from the picker until then.
 
@@ -90,6 +92,7 @@ its head bolts are the longer version. The operator chooses one:
 ## 8. Consequences
 
 ### Shopify (each change needs the operator's approval first)
+- Create the 2004–2007 LS engine kit: System `engine`, Fits platforms `ls-gen3-late` only.
 - Set to **Draft**: 6L80 Transmission Bolt Kit, Steering Rack Mounting Kit, Shock & Sway Bar Bolt Set,
   Differential Cover Bolt Kit, Interior Trim Clip Assortment. Nothing is deleted, and Draft also hides them
   from the Horizon fallback store.
@@ -102,16 +105,15 @@ its head bolts are the longer version. The operator chooses one:
 - Cart: recognise a kit by its System, not by having a vehicle. Otherwise an engine-confirmed kit is labelled
   "Storage".
 - Copy: remove "transmission, steering, axle and trim" from Home, both Kits pages and their search descriptions.
-- `ls-gen3-late`: whichever of §5 A or B is chosen.
 - README: the test order uses the Interior Trim Clip kit. Use an engine kit, and test both buying paths.
 
 No new dependency, page template or URL.
 
 ### Order of work
-1. Operator picks §5 A or B, and merges this record.
+1. The 2004–2007 LS engine kit is created in Shopify and published to Headless.
 2. The follow-up PR is built and reviewed.
 3. The Shopify changes and that PR's merge happen in the same sitting. **Drafting the products first makes
-   every build fail** until `ls-gen3-late` is dealt with; the live site would keep serving its last good version.
+   every build fail** until the new LS kit exists; the live site would keep serving its last good version.
 
 ### Bringing the other kits back
 Chassis kits need fitment by vehicle or chassis, and transmission kits by transmission. That is a separate

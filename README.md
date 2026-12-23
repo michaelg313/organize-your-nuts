@@ -1,11 +1,12 @@
 # OrganizeYourNuts.com
 
-Headless-Shopify storefront, in progress. The architecture is decided and recorded in three ADRs —
+Headless-Shopify storefront, in progress. The architecture is decided and recorded in four ADRs —
 read them first; they are authoritative:
 
 - [ADR-001 — production stack](ADR-001-production-stack.md): headless Shopify, kits fit *platforms*.
 - [ADR-002 — front-end framework](ADR-002-frontend-framework.md): Astro, fully pre-rendered, on Vercel.
 - [ADR-003 — partial-match fitment](ADR-003-partial-match-fitment.md): sub-generation platforms, fitment note as backstop.
+- [ADR-004 — engine-first shopping](ADR-004-engine-first.md): launch with engine kits and storage; shop by engine, vehicle lookup as helper. *(Decided, not built yet.)*
 
 **Current state: launch prep — every template is built (Home, Hardware Kits, Hardware Storage, Cart,
 About/Contact); what's left before taking orders is in [Launch](#launch).**

@@ -10,8 +10,8 @@
  * What makes the build fail, and why (ADR-001 §2.4, ADR-002 §2.2):
  *   - no store domain / token in the environment       → can't fetch anything
  *   - Shopify refuses the request                       → wrong token, wrong permissions
- *   - a platform in fitment/platforms.json isn't in Shopify → its page would be empty
- *   - a platform has zero kits                          → a page with nothing to sell
+ *   - a group on sale isn't in Shopify                  → its page would be empty
+ *   - a group on sale has zero kits                     → a page with nothing to sell
  *   - a kit fits a platform but has no valid `system`   → it can't be grouped on the page
  *   - a product is neither a kit nor storage, or both   → it would be on no page, or the wrong one
  *     (Phase 6: a kit has `Fits platforms`; a storage product has `Storage type`)
@@ -19,11 +19,15 @@
  * A storage category with no products is NOT a failure — its page says
  * "Coming soon" (operator's decision, Phase 6).
  *
+ * Only engine groups with `available: true` in fitment/platforms.json are
+ * checked (ADR-005). A group that is switched off has no page, so a missing
+ * Shopify entry or kit for it is not a problem yet.
+ *
  * Every message below is written for a person. If the build fails, the LAST
  * lines of the build log say what's wrong and where to fix it.
  */
 
-import { platforms as repoPlatforms } from "./fitment.js";
+import { platforms as repoPlatforms, availablePlatforms } from "./fitment.js";
 import { SYSTEMS, formatPrice } from "./display.js";
 import { STORAGE_TYPES } from "./storage.js";
 
@@ -260,7 +264,10 @@ async function doLoad() {
   ]);
 
   const all = products.map(toProduct);
-  const kits = all.filter((p) => p.fitsPlatforms.length > 0);   // a kit fits at least one platform
+  const tagged = all.filter((p) => p.fitsPlatforms.length > 0);  // a kit fits at least one platform
+  // Kits the site can sell today: tagged with at least one group that is on sale (ADR-005).
+  const onSale = new Set(availablePlatforms.map((p) => p.handle));
+  const kits = tagged.filter((k) => k.fitsPlatforms.some((h) => onSale.has(h)));
   const storage = all.filter((p) => p.storageType);              // storage has a Storage type (and no platforms)
   const platformRecords = new Map(platformData.metaobjects.nodes.map(toPlatformRecord).map((r) => [r.handle, r]));
 
@@ -296,12 +303,12 @@ async function doLoad() {
     }
   }
 
-  // 1. Every platform the repo wants a page for must exist in Shopify.
-  for (const p of repoPlatforms) {
+  // 1. Every group on sale must exist in Shopify.
+  for (const p of availablePlatforms) {
     if (!platformRecords.has(p.handle)) {
       problems.push(
-        `Platform '${p.handle}' is in fitment/platforms.json but there is no Platform entry with that handle in Shopify ` +
-        `(Content → Metaobjects → Platform). Either the handle differs by a character, or the entry is missing or not Active.`,
+        `Platform '${p.handle}' is switched on (available: true) in fitment/platforms.json but there is no Platform entry with that handle in Shopify ` +
+        `(Content → Metaobjects → Platform). Either the handle differs by a character, or the entry is missing or not Active. Fix that, or set it back to available: false.`,
       );
     }
   }
@@ -312,6 +319,13 @@ async function doLoad() {
     }
   }
   // 3. Every kit must be groupable.
+  for (const k of tagged) {
+    for (const h of k.fitsPlatforms) {
+      if (!repoHandles.has(h)) {
+        warnings.push(`Product "${k.title}" is tagged with platform '${h}', which fitment/platforms.json doesn't list — it won't appear on any page for that platform.`);
+      }
+    }
+  }
   for (const k of kits) {
     if (!k.system) {
       problems.push(`Product "${k.title}" fits a platform but has no System set. Open it in the admin and pick one of: ${[...knownSystems].join(", ")}.`);
@@ -321,23 +335,18 @@ async function doLoad() {
     if (!k.variantId) {
       problems.push(`Product "${k.title}" came back with no variant, so the cart has nothing to add. Open it in the admin and check it has a price and is published to the Headless channel.`);
     }
-    for (const h of k.fitsPlatforms) {
-      if (!repoHandles.has(h)) {
-        warnings.push(`Product "${k.title}" is tagged with platform '${h}', which fitment/platforms.json doesn't list — it won't appear on any page for that platform.`);
-      }
-    }
   }
   // 4. No platform page may be empty (ADR-001 §2.4: "a platform has zero SKUs").
-  for (const p of repoPlatforms) {
+  for (const p of availablePlatforms) {
     const count = kits.filter((k) => k.fitsPlatforms.includes(p.handle)).length;
     if (count === 0 && platformRecords.has(p.handle)) {
       problems.push(
         `Platform '${p.handle}' (${p.display_name}) has no kits. Its page would have nothing to sell. ` +
-        `Either tag at least one product with it (Fits platforms) or remove the platform from fitment/platforms.json and its rules.`,
+        `Either tag at least one published product with it (Fits platforms) or set the group back to available: false in fitment/platforms.json.`,
       );
     }
   }
-  if (kits.length === 0) {
+  if (tagged.length === 0) {
     problems.push(
       "Shopify returned no products with a 'Fits platforms' value at all. Usual causes: the products aren't published to the Headless " +
       "sales channel, or the storefront is missing the 'Read metaobjects' permission (then the platform links come back empty).",
@@ -347,7 +356,9 @@ async function doLoad() {
   for (const w of warnings) console.warn(`⚠ ${w}`);
   if (problems.length) fail([`${problems.length} problem${problems.length === 1 ? "" : "s"} with the Shopify data:`, "", ...problems.map((p) => `• ${p}`), "", "Fix the items above in the Shopify admin (or the repo, where it says so) and run the build again."]);
 
-  console.log(`✓ Shopify: ${kits.length} kits across ${platformRecords.size} platforms, ${storage.length} storage product${storage.length === 1 ? "" : "s"} (Storefront API ${STOREFRONT_API_VERSION}).`);
+  const off = repoPlatforms.filter((p) => !p.available).map((p) => p.handle);
+  if (off.length) console.log(`ℹ Not on sale yet, so no page and no Shopify check: ${off.join(", ")}.`);
+  console.log(`✓ Shopify: ${kits.length} kits across ${availablePlatforms.length} engine groups on sale, ${storage.length} storage product${storage.length === 1 ? "" : "s"} (Storefront API ${STOREFRONT_API_VERSION}).`);
   return { kits, storage, platformRecords, policies, warnings };
 }
 

@@ -14,11 +14,19 @@
  *   4. No two rules claim the same make/model/engine for overlapping
  *      years but point at DIFFERENT platforms.
  *
+ *   5. (ADR-005) Every engine group has available: true or false; LS groups
+ *      have a known RPO code and a year range that isn't backwards; no two
+ *      groups claim the same code and year.
+ *   6. (ADR-005) An LS vehicle rule stays inside its group's years, and its
+ *      engine name ends with that group's code: "5.3L V8 (LM7)".
+ *   7. (ADR-005) Every entry in "warnings" matches at least one vehicle rule.
+ *
  * Warnings (printed, but do not fail the build) — per ADR-003 §5.1:
- *   5. A platform in platforms.json that no rule points at. The picker
- *      can never land on that page. A warning, not a failure, because a
- *      platform may legitimately exist a day before its rules do.
- *   6. Two engine names that differ only in capitalisation or spacing
+ *   8. A platform on sale that no rule points at. The picker can never land
+ *      on that page. A warning, not a failure, because a platform may
+ *      legitimately exist a day before its rules do. LS groups are skipped:
+ *      shoppers reach them by RPO code on /ls-engines.
+ *   9. Two engine names that differ only in capitalisation or spacing
  *      ("5.3L V8" vs "5.3l v8"). They would show up as two options in the
  *      Engine dropdown.
  *
@@ -26,8 +34,8 @@
  * exits with code 1 if anything fails, which is what makes the CI check red.
  *
  * This script needs no network and no token, so it runs on every pull request.
- * The live cross-check against Shopify (every handle in platforms.json exists
- * there; every platform has at least one kit) happens at BUILD time instead,
+ * The live cross-check against Shopify (every group on sale exists there and
+ * has at least one kit) happens at BUILD time instead,
  * in src/lib/shopify.js — it needs the Storefront API token, which only the
  * build environment has. `npm run build` runs this script first, then that.
  */
@@ -135,6 +143,55 @@ platformList.forEach((p, i) => {
   }
 });
 
+// ---------- engine groups (ADR-005) -----------------------------------
+
+const lsCodes = Array.isArray(platformsDoc.ls_codes) ? platformsDoc.ls_codes : [];
+const knownCodes = lsCodes.map((c) => c?.code);
+const span = (a, b) => (a === b ? `${a}` : `${a}–${b}`);
+const groups = platformList.filter((p) => p && typeof p.handle === "string" && p.handle.trim());
+const lsGroups = []; // LS groups whose years are usable
+
+for (const p of groups) {
+  const who = `${PLATFORMS_FILE}, group '${p.handle}'`;
+  if (typeof p.display_name !== "string" || !p.display_name.trim())
+    problems.push(`${who}: the "display_name" is missing or blank.`);
+  if (typeof p.available !== "boolean")
+    problems.push(`${who}: "available" must be true (on sale) or false (not yet), without quotes.`);
+
+  const hasLsDetails = "code" in p || "year_start" in p || "year_end" in p;
+  if (!hasLsDetails) {
+    if (typeof p.confirm_as !== "string" || !p.confirm_as.trim())
+      problems.push(`${who}: a group with no RPO code needs "confirm_as", the words that finish "My engine is …".`);
+    if (typeof p.tile_title !== "string" || !p.tile_title.trim())
+      problems.push(`${who}: a group with no RPO code needs "tile_title", the name on its engine tile.`);
+    continue;
+  }
+  if (!knownCodes.includes(p.code))
+    problems.push(`${who}: the RPO code '${p.code ?? "(missing)"}' isn't in the "ls_codes" list in the same file (${knownCodes.join(", ")}).`);
+  const bad = ["year_start", "year_end"].filter((f) => !Number.isInteger(p[f]) || p[f] < 1900 || p[f] > 2100);
+  if (bad.length) {
+    problems.push(`${who}: ${bad.map((f) => `"${f}"`).join(" and ")} should be a plain year like 1999 (no quotes).`);
+  } else if (p.year_start > p.year_end) {
+    problems.push(`${who}: the year range is backwards — it starts in ${p.year_start} but ends in ${p.year_end}. Swap them.`);
+  } else {
+    lsGroups.push(p);
+  }
+}
+lsGroups.forEach((a, i) => {
+  for (const b of lsGroups.slice(i + 1)) {
+    const from = Math.max(a.year_start, b.year_start), to = Math.min(a.year_end, b.year_end);
+    if (a.code === b.code && from <= to)
+      problems.push(
+        `${PLATFORMS_FILE}: groups '${a.handle}' and '${b.handle}' both claim the ${a.code} for ${span(from, to)}. ` +
+        `A shopper with that engine would have two different kits — change one of the year ranges.`,
+      );
+  }
+});
+for (const c of knownCodes) {
+  if (!groups.some((p) => p.code === c))
+    problems.push(`${PLATFORMS_FILE}: RPO code '${c}' is in "ls_codes" but no group uses it, so /ls-engines would list it with no kit.`);
+}
+
 const rules = Array.isArray(mapDoc.rules) ? mapDoc.rules : null;
 if (!rules) {
   console.error(`✗ ${MAP_FILE} should contain a "rules" list, but doesn't. Nothing could be checked.`);
@@ -179,6 +236,31 @@ rules.forEach((rule, i) => {
       !handles.includes(rule.platform)) {
     problems.push(`${who}: ${explainUnknownPlatform(rule.platform, handles)}`);
   }
+
+  // LS rules (ADR-005): inside the group's years, and the engine name carries the group's code.
+  const group = lsGroups.find((g) => g.handle === rule.platform);
+  if (group) {
+    if (Number.isInteger(rule.year_start) && Number.isInteger(rule.year_end) &&
+        (rule.year_start < group.year_start || rule.year_end > group.year_end)) {
+      problems.push(
+        `${who}: its years fall outside '${group.handle}', which covers ${span(group.year_start, group.year_end)}. ` +
+        `Shorten the rule, or point the other years at the right group.`,
+      );
+    }
+    if (typeof rule.engine === "string" && !rule.engine.endsWith(`(${group.code})`)) {
+      problems.push(`${who}: it points at '${group.handle}', so its engine name must end with "(${group.code})", like "5.3L V8 (LM7)".`);
+    }
+  }
+});
+
+// ---------- shopper warnings (ADR-005) --------------------------------
+
+(Array.isArray(mapDoc.warnings) ? mapDoc.warnings : []).forEach((w, i) => {
+  const who = `warning ${i + 1} at the end of ${MAP_FILE}`;
+  if (!w || typeof w.text !== "string" || !w.text.trim()) problems.push(`${who}: the "text" is missing or blank.`);
+  else if (!rules.some((r) => r && r.engine === w.engine && r.year_start <= w.year_end && w.year_start <= r.year_end &&
+      (!w.make || w.make === r.make) && (!w.model || w.model === r.model)))
+    problems.push(`${who} doesn't match any vehicle rule, so nobody would ever see it. Check its make, model, engine and years.`);
 });
 
 // ---------- collision check -------------------------------------------
@@ -216,7 +298,8 @@ for (let i = 0; i < rules.length; i++) {
 
 const used = new Set(rules.map((r) => (typeof r.platform === "string" ? r.platform : "")));
 for (const h of handles) {
-  if (!used.has(h)) {
+  const p = groups.find((g) => g.handle === h);
+  if (!used.has(h) && p?.available && !p.code) {
     warnings.push(
       `platform '${h}' is in ${PLATFORMS_FILE} but no rule in ${MAP_FILE} points at it — ` +
       `no vehicle in the picker can reach its page. Fine if its rules are still being written; otherwise add one.`,
@@ -247,7 +330,7 @@ for (const spellings of engineSpellings.values()) {
 
 for (const w of warnings) console.warn(`⚠ ${w}`);
 if (problems.length) {
-  console.error(`\n✗ ${MAP_FILE}: ${problems.length} problem${problems.length === 1 ? "" : "s"} found:\n`);
+  console.error(`\n✗ Fitment data: ${problems.length} problem${problems.length === 1 ? "" : "s"} found:\n`);
   for (const p of problems) console.error(`  • ${p}`);
   console.error(`\nFix the entries above and run "npm run validate-fitment" again.`);
   process.exit(1);
@@ -255,4 +338,4 @@ if (problems.length) {
 const tail = warnings.length
   ? `no problems, but ${warnings.length} warning${warnings.length === 1 ? "" : "s"} above worth a look.`
   : "no problems found.";
-console.log(`✓ ${MAP_FILE} — ${rules.length} rule${rules.length === 1 ? "" : "s"} checked against ${handles.length} known platforms, ${tail}`);
+console.log(`✓ ${MAP_FILE} — ${rules.length} rule${rules.length === 1 ? "" : "s"} checked against ${handles.length} engine groups (${groups.filter((p) => p.available).length} on sale), ${tail}`);

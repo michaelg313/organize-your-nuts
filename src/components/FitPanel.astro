@@ -1,0 +1,95 @@
+---
+/**
+ * FitPanel.astro — "Confirm your engine" on a kit page (ADR-004 §3, ADR-005).
+ *
+ * Two states: with no vehicle, the shopper ticks a sentence naming the engine;
+ * with a vehicle from the lookup, it shows that vehicle instead. LS pages also
+ * ask for the engine's year, and any 2004 LS gets the head-bolt question.
+ * All behaviour is in src/scripts/fit-panel.js.
+ *
+ * The year choice: a page whose years include 2004 has no default, because the
+ * year decides whether the question is asked. "Not sure" counts as maybe 2004.
+ */
+import { BOLT_CHECK_YEAR, boltsOn, siblingOf, yearsLabel } from "../lib/fitment.js";
+
+interface Props {
+  platform: import("../lib/fitment.js").Platform;
+}
+const { platform: p } = Astro.props;
+const sibling = siblingOf(p);
+const years: number[] = [];
+if (p.code) for (let y = p.year_start!; y <= p.year_end!; y++) years.push(y);
+const range = yearsLabel(p);
+const has2004 = years.includes(BOLT_CHECK_YEAR);
+const defaultYear = years.length === 1 ? String(years[0]) : has2004 ? "" : "range";
+const early = sibling && boltsOn(p) === "longer";
+
+// Where the other answer to the bolt question leads. Carries the answer, never the tick.
+const otherUrl = sibling && `/hardware-kits/${sibling.handle}?engine-year=${BOLT_CHECK_YEAR}&head-bolts=${boltsOn(sibling)}`;
+const confirmText = p.code ? `My engine is an ${p.code} from a ${range} vehicle.` : `My engine is ${p.confirm_as}.`;
+---
+<section class="sec tight alt" aria-labelledby="fit-h">
+  <div class="wrap">
+    <div class="filter-panel fit-panel" data-fit-panel data-platform={p.handle}>
+      <h2 id="fit-h" data-fit-heading>Confirm your engine</h2>
+
+      <!-- shown by add-to-cart.js when "Add to cart" is pressed too early -->
+      <div class="notice" data-fit-needed hidden role="status">
+        <span class="nmark" aria-hidden="true">!</span>
+        <p data-fit-needed-text></p>
+      </div>
+
+      <div class="chip-row" data-fit-vehicle hidden>
+        <span class="veh-chip"><span class="tick" aria-hidden="true">&#10003;</span> <span data-fit-vehicle-text></span></span>
+        <a class="link-edit" href={`/hardware-kits/${p.handle}`} data-fit-change>Change vehicle</a>
+      </div>
+      <div class="notice" data-fit-warning hidden>
+        <span class="nmark" aria-hidden="true">!</span>
+        <p data-fit-warning-text></p>
+      </div>
+
+      <div data-fit-engine hidden={!p.code}>
+        {p.code && (
+          <label class="field fit-year"><span class="lab">Year of the vehicle the engine came from</span>
+            <select class="ctl" data-fit-year data-default={defaultYear} autocomplete="off">
+              {defaultYear === "" && <option value="">Select year</option>}
+              {years.length > 1 && !has2004 && <option value="range">{range} (not sure of the exact year)</option>}
+              {years.map((y) => <option value={y}>{y}</option>)}
+              {early && <option value={BOLT_CHECK_YEAR}>{BOLT_CHECK_YEAR} (depends on the head bolts)</option>}
+              {years.length > 1 && has2004 && <option value="range">{range} (not sure of the exact year)</option>}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {sibling && (
+        <fieldset class="fit-bolts" data-fit-bolts hidden>
+          <legend>Look at the 10 large head bolts on one cylinder head. Are they all the same length?</legend>
+          <p class="muted">GM changed these bolts around 2004, so the year alone can&rsquo;t tell us which kit fits.</p>
+          <label class="fit-choice"><input type="radio" name="head-bolts" value="same" autocomplete="off" /> <span>Yes, all the same</span></label>
+          <label class="fit-choice"><input type="radio" name="head-bolts" value="longer" autocomplete="off" /> <span>No, 8 are longer</span></label>
+          <label class="fit-choice"><input type="radio" name="head-bolts" value="unsure" autocomplete="off" /> <span>Not sure</span></label>
+          <div class="notice" data-fit-bolts-other hidden role="status">
+            <span class="nmark" aria-hidden="true">!</span>
+            {sibling.available
+              ? <p>Then you need the other {p.code} kit. <a href={otherUrl} data-fit-other-link data-search={otherUrl!.slice(otherUrl!.indexOf("?"))}>Go to the {sibling.display_name} kit</a> and confirm your engine there.{early ? "" : " It’s the right one for your bolts, even though 2004 is outside its usual years."}</p>
+              : <p>Then you need the {sibling.display_name} kit, which isn&rsquo;t available yet. <a href="/about#contact">Contact us</a> and we&rsquo;ll let you know when it is.</p>}
+          </div>
+          <div class="notice" data-fit-bolts-unsure hidden role="status">
+            <span class="nmark" aria-hidden="true">?</span>
+            <p><a href="/about#contact">Contact us</a> before you order and we&rsquo;ll help you work out which kit fits.</p>
+          </div>
+        </fieldset>
+      )}
+
+      <label class="fit-choice" data-fit-confirm hidden={defaultYear === "" || defaultYear === String(BOLT_CHECK_YEAR)}>
+        <input type="checkbox" data-fit-tick autocomplete="off" /> <span data-fit-confirm-text>{confirmText}</span>
+      </label>
+
+      <p class="note">
+        {(p.code || p.confirm_as?.includes("vehicle")) && "The year is the year of the vehicle the engine came from, not the car it’s going into. "}
+        Not sure which engine you have? <a href="#vehicle">Look up your vehicle</a> or <a href="/about#contact">contact us</a>.
+      </p>
+    </div>
+  </div>
+</section>

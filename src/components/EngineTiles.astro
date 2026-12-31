@@ -1,0 +1,30 @@
+---
+/**
+ * EngineTiles.astro — one tile per engine family: the main way into the kits
+ * (ADR-004 §1.2). Home and /hardware-kits both lead with it.
+ *
+ * GM LS is one tile that opens /ls-engines, where the shopper picks an RPO code
+ * (ADR-005). Every other group on sale is its own tile, straight to its kits.
+ */
+import { availablePlatforms, lsCodes } from "../lib/fitment.js";
+
+const lsOnSale = availablePlatforms.filter((p) => p.code).length;
+const tiles = [
+  {
+    href: "/ls-engines", title: "GM LS", detail: lsCodes.map((c) => c.code).join(" · "),
+    go: lsOnSale ? "Pick your RPO code" : "See the codes — kits coming soon",
+  },
+  ...availablePlatforms.filter((p) => !p.code).map((p) => ({
+    href: `/hardware-kits/${p.handle}`, title: p.tile_title, detail: p.tile_detail, go: "See kits",
+  })),
+];
+---
+<div class="grid g3 engine-tiles">
+  {tiles.map((t) => (
+    <a class="card card-lift engine-tile" href={t.href}>
+      <h3>{t.title}</h3>
+      <span class="spec">{t.detail}</span>
+      <span class="go">{t.go} <span aria-hidden="true">&rarr;</span></span>
+    </a>
+  ))}
+</div>

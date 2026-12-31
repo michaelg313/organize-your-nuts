@@ -6,7 +6,11 @@
  *   - localStorage is convenience only: it re-fills the form on a return visit
  *     and is never trusted over the URL.
  *   - A complete vehicle always lands on ITS platform's page. If the URL's
- *     vehicle belongs to a different platform than the page, we go there.
+ *     vehicle belongs to a different platform than the page, we go there. If
+ *     that kit isn't on sale yet, it goes to the engine's code on /ls-engines,
+ *     which says so (vehicleUrl() in fitment.js, ADR-005).
+ *   - `engine-year` in the URL means the shopper came by engine, not vehicle.
+ *     A saved vehicle must not take over then: it could skip the 2004 check.
  *   - A URL vehicle that no rule covers shows the "not covered yet" notice; the
  *     page still shows its platform's kits, honestly labelled for the platform.
  *
@@ -19,11 +23,11 @@
  * always goes to its platform's page, and a saved vehicle only re-fills it.
  *
  * Cart hand-off (Phase 5): while the page shows "your vehicle", the form carries
- * it as `data-vehicle` (JSON). src/scripts/add-to-cart.js reads that at click
- * time — so a kit only ever goes in the cart with the vehicle the page claims
+ * it as `data-vehicle` (JSON) and announces changes with an "oyn:vehicle" event.
+ * src/scripts/fit-panel.js reads that at click time — so a kit only ever goes in the cart with the vehicle the page claims
  * it fits, and never with one it doesn't.
  */
-import { fromSlugs, resolve, modelsFor, yearsFor, enginesFor, toQuery, describeVehicle } from "../lib/fitment.js";
+import { fromSlugs, resolve, modelsFor, yearsFor, enginesFor, describeVehicle, vehicleUrl, vehicleWarnings } from "../lib/fitment.js";
 
 const STORAGE_KEY = "oyn.vehicle";
 const ORDER = ["make", "model", "year", "engine"];
@@ -44,7 +48,9 @@ function init(form) {
   const headingPlatform = document.querySelector("[data-heading-platform]");
   const headingVehicle = document.querySelector("[data-heading-vehicle]");
   const headingModel = document.querySelector("[data-vehicle-model]");
-  const needVehicle = form.querySelector("[data-need-vehicle]");
+  const warning = document.querySelector("[data-vehicle-warning]");
+  const warningText = document.querySelector("[data-vehicle-warning-text]");
+  const announce = () => document.dispatchEvent(new CustomEvent("oyn:vehicle"));
 
   // ---- form helpers -------------------------------------------------------
 
@@ -77,6 +83,11 @@ function init(form) {
 
   function updateSubmit() {
     submit.disabled = !resolve(current());
+    if (warning) {   // "Is it a Z06?" — shown as soon as the choices match
+      const lines = vehicleWarnings(current());
+      warningText.textContent = lines.join(" ");
+      warning.hidden = lines.length === 0;
+    }
   }
 
   // ---- what the page shows for the chosen vehicle --------------------------
@@ -87,7 +98,7 @@ function init(form) {
     chipEmpty.hidden = true;
     change.hidden = false;
     form.dataset.vehicle = JSON.stringify({ year: v.year, make: v.make, model: v.model, engine: v.engine });
-    if (needVehicle) needVehicle.hidden = true;
+    announce();
     if (headingVehicle && headingPlatform && headingModel) {
       headingModel.textContent = v.model;
       headingVehicle.hidden = false;
@@ -100,6 +111,7 @@ function init(form) {
     chipEmpty.hidden = false;
     change.hidden = true;
     delete form.dataset.vehicle;
+    announce();
     if (headingVehicle && headingPlatform) {
       headingVehicle.hidden = true;
       headingPlatform.hidden = false;
@@ -120,8 +132,11 @@ function init(form) {
   }
   function load() {
     try {
-      const v = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-      return v && resolve(v) ? v : null;   // ignore anything stale or no longer covered
+      // Through fromSlugs so a vehicle saved before an engine was renamed still
+      // matches; anything stale or no longer covered is ignored.
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+      const v = saved && typeof saved === "object" ? fromSlugs(saved) : null;
+      return resolve(v) ? v : null;
     } catch { return null; }
   }
   function forget() {
@@ -138,12 +153,13 @@ function init(form) {
     const rule = resolve(v);
     if (!rule) return;
     save(v);
-    const url = `/hardware-kits/${rule.platform}${toQuery(v)}`;
+    const url = vehicleUrl(v, rule);
+    if (!url) return showNotCovered(describeVehicle(v));
     if (rule.platform === pagePlatform) {
       history.replaceState(null, "", url);   // same page: no reload needed, the kits don't change
       if (notice) notice.hidden = true;
       showVehicle(v);
-      form.scrollIntoView({ block: "start" });
+      (document.querySelector("[data-fit-panel]") ?? form).scrollIntoView({ block: "start" });
     } else {
       location.assign(url);
     }
@@ -166,9 +182,10 @@ function init(form) {
   if (hasParams) {
     const v = fromSlugs(raw);
     const rule = resolve(v);
-    if (rule) {
+    const url = vehicleUrl(v, rule);
+    if (url) {
       if (rule.platform !== pagePlatform) {
-        location.replace(`/hardware-kits/${rule.platform}${toQuery(v)}`);
+        location.replace(url);
         return;
       }
       setForm(v);
@@ -186,7 +203,7 @@ function init(form) {
     if (saved) {
       setForm(saved);
       // Only claim "your vehicle" when the saved one really belongs to this page.
-      if (pagePlatform && resolve(saved).platform === pagePlatform) showVehicle(saved);
+      if (pagePlatform && !params.has("engine-year") && resolve(saved).platform === pagePlatform) showVehicle(saved);
     }
   }
   updateSubmit();

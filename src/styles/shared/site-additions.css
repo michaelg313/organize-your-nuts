@@ -46,3 +46,10 @@
      so at 0 items (count hidden) the pill was empty. Show the word then. */
   .cart-btn:has(.count[hidden]) .lbl{display:inline;}
 }
+
+/* ── Engine tiles (ADR-004) ────────────────────────────────────────────────
+   src/components/EngineTiles.astro, on Home and /hardware-kits. The card is
+   site.css's .card.card-lift; "a.card" is needed to beat a.card{display:block}. */
+a.card.engine-tile{display:flex; flex-direction:column; gap:9px;}
+.engine-tile .go{margin-top:auto; padding-top:8px; font-size:14px; font-weight:700; color:var(--orange);}
+.lede ~ .engine-tiles{margin-top:26px;}

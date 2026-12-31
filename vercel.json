@@ -1,4 +1,8 @@
 {
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "redirects": [
+    { "source": "/hardware-kits/ls-gen3-early", "destination": "/ls-engines", "permanent": true },
+    { "source": "/hardware-kits/ls-gen3-late", "destination": "/ls-engines", "permanent": true }
+  ]
 }

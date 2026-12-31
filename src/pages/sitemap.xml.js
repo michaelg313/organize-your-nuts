@@ -5,7 +5,8 @@
  * Hand-written instead of @astrojs/sitemap (operator's decision: no new
  * dependency). It lists exactly the pages that are meant to rank, built from
  * the same data as the pages themselves, so it can't drift:
- *   - Home, Hardware Kits, every platform page (fitment/platforms.json)
+ *   - Home, Hardware Kits, GM LS engines, and every kit page that is
+ *     on sale (available: true in fitment/platforms.json)
  *   - Hardware Storage, and each storage category that HAS products
  *   - About
  * Left out on purpose: /cart and empty "Coming soon" storage categories —
@@ -15,7 +16,7 @@
  * the domain is connected. public/robots.txt points crawlers here too.
  */
 import { loadCatalog, storageIn } from "../lib/shopify.js";
-import { platforms } from "../lib/fitment.js";
+import { availablePlatforms } from "../lib/fitment.js";
 import { STORAGE_TYPES } from "../lib/storage.js";
 
 export async function GET({ site }) {
@@ -23,7 +24,8 @@ export async function GET({ site }) {
   const paths = [
     "/",
     "/hardware-kits",
-    ...platforms.map((p) => `/hardware-kits/${p.handle}`),
+    "/ls-engines",
+    ...availablePlatforms.map((p) => `/hardware-kits/${p.handle}`),
     "/hardware-storage",
     ...STORAGE_TYPES.filter((t) => storageIn(storage, t.value).length > 0).map((t) => `/hardware-storage/${t.value}`),
     "/about",

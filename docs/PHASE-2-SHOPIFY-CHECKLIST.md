@@ -1,5 +1,9 @@
 # Phase 2 — Shopify Data Model, Click by Click
 
+> **LS groups changed 2026-12-31 ([ADR-005](../ADR-005-ls-kits-by-rpo.md)).** `ls-gen3-early` and
+> `ls-gen3-late` below are history. The current handles are in
+> [`fitment/platforms.json`](../fitment/platforms.json).
+
 Per [ADR-001](../ADR-001-production-stack.md) §5 Phase 2. This is all done in the Shopify admin in
 a browser — **no code, no deploy**. Budget roughly an hour the first time.
 

@@ -30,6 +30,16 @@ const COUNT_KEY = "oyn.cartCount";
 export const VEHICLE_KEYS = ["Year", "Make", "Model", "Engine"];
 export const PLATFORM_KEY = "Platform";
 
+// ADR-005: what else a kit line can carry. LS kits always say the RPO code; a kit
+// bought by engine says the shopper confirmed it; a 2004 LS records the bolt check.
+// The lists are put together in order-attributes.js.
+export const CODE_KEY = "Engine code";
+export const ENGINE_YEAR_KEY = "Engine year";
+export const FITMENT_KEY = "Fitment";
+export const BOLTS_KEY = "Head bolts";
+export const CONFIRMED = "Engine confirmed by customer";
+export const BOLT_ANSWERS = { same: "all same length", longer: "8 longer" };
+
 const SORRY = "Something went wrong with the cart. Please try again in a moment.";
 
 export class CartError extends Error {
@@ -136,6 +146,7 @@ const M_REMOVE = `mutation CartLinesRemove($cartId: ID!, $lineIds: [ID!]!) { car
  * @typedef {{ id:string, quantity:number, title:string, handle:string, variantId:string,
  *             availableForSale:boolean, image:{url:string,alt:string,width:number,height:number}|null,
  *             system:string|null, systemTitle:string|null, vehicle:Vehicle|null, platform:string|null,
+ *             engineCode:string|null, engineYear:string|null, headBolts:string|null, confirmed:boolean,
  *             total:string }} Line
  * @typedef {{ id:string, checkoutUrl:string, totalQuantity:number, subtotal:string, total:string, lines:Line[] }} Cart
  */
@@ -165,21 +176,14 @@ function toCart(c) {
         systemTitle: systemTitle(system),
         vehicle: hasVehicle ? { year: attrs.Year, make: attrs.Make, model: attrs.Model, engine: attrs.Engine } : null,
         platform: attrs[PLATFORM_KEY] ?? null,
+        engineCode: attrs[CODE_KEY] ?? null,
+        engineYear: attrs[ENGINE_YEAR_KEY] ?? null,
+        headBolts: attrs[BOLTS_KEY] ?? null,
+        confirmed: attrs[FITMENT_KEY] === CONFIRMED,
         total: formatPrice(l.cost.totalAmount),
       };
     }),
   };
-}
-
-/** The attributes written onto a kit line — and from there onto the Shopify order. */
-export function vehicleAttributes(v, platform) {
-  return [
-    { key: "Year", value: v.year },
-    { key: "Make", value: v.make },
-    { key: "Model", value: v.model },
-    { key: "Engine", value: v.engine },
-    { key: PLATFORM_KEY, value: platform },
-  ];
 }
 
 // ---------- remembering the cart -------------------------------------------------

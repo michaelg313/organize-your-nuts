@@ -1,63 +1,56 @@
 ---
 /**
- * /hardware-kits — the hi-fi's "no vehicle set" state (frame #kits-empty).
+ * /hardware-kits — engine tiles first, vehicle lookup second (ADR-004 §1).
  *
  * The picker here has no platform of its own: choosing a vehicle sends the
- * shopper to /hardware-kits/<platform>?year=…&make=…&model=…&engine=…. The
- * platform list at the bottom is what lets search engines reach the platform
- * pages from a link — without it they would be orphan pages.
+ * shopper to its kit page, or to /ls-engines if that kit isn't on sale yet.
+ * The tiles, /ls-engines and the footer are the plain links that let search
+ * engines reach every kit page.
  *
  * Nothing on this page needs Shopify; it is built from the fitment data alone.
  */
 import Site from "../../layouts/Site.astro";
 import VehiclePicker from "../../components/VehiclePicker.astro";
-import { platforms } from "../../lib/fitment.js";
+import EngineTiles from "../../components/EngineTiles.astro";
 import "../../styles/pages/hardware-kits.css";
 
 const canonical = new URL("/hardware-kits", Astro.site).href;
 ---
 <Site
-  title="Hardware Kits by Vehicle | OrganizeYourNuts"
-  description="Pick your year, make, model and engine and see every fastener kit that fits — engine, transmission, steering, axle and trim — grouped by system."
+  title="Engine Hardware Kits: GM LS, Small-Block Chevy, Toyota 3RZ | OrganizeYourNuts"
+  description="Engine hardware kits matched to the engine. Pick GM LS by RPO code, Small-Block Chevy or Toyota 3RZ, or look up your vehicle to find which engine it has."
   {canonical}
   current="kits"
 >
   <section class="sec tight">
     <div class="wrap">
       <div class="crumb"><a href="/">Home</a><span>/</span><b>Hardware Kits</b></div>
-      <p class="eyebrow">Shop by vehicle</p>
-      <h1 class="h1-page">Hardware kits that fit your vehicle</h1>
-      <p class="lede">Tell us what you’re working on. We’ll show every kit that fits it — engine, transmission, steering, axle and trim — all on this page.</p>
+      <p class="eyebrow">Shop by engine</p>
+      <h1 class="h1-page">Hardware kits that fit your engine</h1>
+      <p class="lede">Pick the engine you’re building. It doesn’t matter which car it’s going into.</p>
+      <h2 class="vh">Engines</h2>
+      <EngineTiles />
     </div>
   </section>
 
   <VehiclePicker platform={null} headingId="filter-h" />
 
-  <section class="sec">
+  <section class="sec tight">
     <div class="wrap">
-      <div class="state">
-        <div class="badge-lg" aria-hidden="true">&#11041;</div>
-        <h2>Set your vehicle to see kits</h2>
-        <p class="lede">Pick a make, model, year and engine above. We’ll show every kit that fits — engine, transmission, steering, axle and trim — grouped by system.</p>
-        <div class="btn-row"><a class="btn btn-outline" href="/about">Ask us to look it up</a></div>
+      <!-- shown by the script when the URL names a vehicle no rule covers -->
+      <div class="notice" data-not-covered hidden role="status">
+        <span class="nmark" aria-hidden="true">?</span>
+        <p>We don’t have a kit for <b data-not-covered-text>that vehicle</b> yet. <a href="/about#contact">Ask us to look it up</a>.</p>
       </div>
-
-      <nav class="jump" aria-label="Browse by platform" style="margin-top:34px;">
-        <span class="chip-label">Or browse by platform</span>
-        {platforms.map((p) => <a class="chip" href={`/hardware-kits/${p.handle}`}>{p.display_name}</a>)}
-      </nav>
     </div>
-  </section>
-
-  <section class="sec tight alt">
     <div class="wrap">
       <div class="cta-banner">
         <div>
-          <h2>Can’t find your vehicle?</h2>
-          <p class="muted">Send us the year, model and engine and we’ll build the kit list for you.</p>
+          <h2>Can’t find your engine?</h2>
+          <p class="muted">Send us the year, model and engine and we’ll tell you what we have for it.</p>
         </div>
         <div class="btn-row">
-          <a class="btn btn-primary" href="/about">Contact us</a>
+          <a class="btn btn-primary" href="/about#contact">Contact us</a>
         </div>
       </div>
     </div>

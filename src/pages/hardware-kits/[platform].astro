@@ -2,8 +2,9 @@
 /**
  * /hardware-kits/<platform> — the first production page (ADR-001 §5 Phase 4).
  *
- * One static page per entry in fitment/platforms.json, generated at build time.
- * Sub-generations (ADR-003) are ordinary entries; nothing special-cases them.
+ * One static page per group with `available: true` in fitment/platforms.json,
+ * generated at build time. A group that is switched off has no page (ADR-005).
+ * LS groups also show their RPO code's facts and link back to /ls-engines.
  *
  * What is fixed at build time: the platform, its kits grouped into the five
  * systems (empty systems omitted), the SEO title/description from the Shopify
@@ -14,49 +15,66 @@
  * visits. See src/scripts/kits-picker.js. The kit list is the same for every
  * vehicle on the platform — that is the whole point of ADR-003.
  *
- * "Add to cart" (Phase 5): src/scripts/add-to-cart.js — live stock check, and
- * the shown vehicle goes onto the cart line.
+ * "Add to cart": src/scripts/add-to-cart.js — live stock check. It needs either
+ * the shown vehicle or a confirmed engine (FitPanel, ADR-004 §3), and that goes
+ * onto the cart line.
  */
 import Site from "../../layouts/Site.astro";
 import VehiclePicker from "../../components/VehiclePicker.astro";
 import KitCard from "../../components/KitCard.astro";
-import { platforms } from "../../lib/fitment.js";
+import FitPanel from "../../components/FitPanel.astro";
+import { availablePlatforms, lsCode, slug, vehiclesFor, yearsLabel } from "../../lib/fitment.js";
+import { lsKitCopy } from "../../lib/kit-copy.js";
 import { loadCatalog, groupForPlatform } from "../../lib/shopify.js";
 import "../../styles/pages/hardware-kits.css";
 
 export async function getStaticPaths() {
   // Fetch (and validate) the catalog once; every page shares the result.
   await loadCatalog();
-  return platforms.map((p) => ({ params: { platform: p.handle }, props: { displayName: p.display_name } }));
+  return availablePlatforms.map((p) => ({ params: { platform: p.handle }, props: { group: p } }));
 }
 
 const { platform } = Astro.params;
-const { displayName } = Astro.props;
+const { group } = Astro.props;
+const displayName = group.display_name;
 const { kits, platformRecords } = await loadCatalog();
 const record = platformRecords.get(platform);
 const groups = groupForPlatform(kits, platform);
 
 const canonical = new URL(`/hardware-kits/${platform}`, Astro.site).href;
-const title = record?.seoTitle ?? `${displayName} Hardware Kits | OrganizeYourNuts`;
+const ls = group.code ? { ...lsCode(group.code), ...lsKitCopy(group) } : null;
+const vehicles = vehiclesFor(platform);
+const title = record?.seoTitle ?? ls?.title ?? `${displayName} Engine Hardware Kits | OrganizeYourNuts`;
 const description =
-  record?.seoDescription ??
-  `Every hardware kit that fits the ${displayName} — engine, transmission, steering, axle and trim — grouped by system.`;
+  record?.seoDescription ?? ls?.description ?? `Engine hardware kits for the ${displayName}.`;
 const lede =
-  record?.description ??
-  "Tell us what you’re working on. We’ll show every kit that fits it — engine, transmission, steering, axle and trim — all on this page.";
-const omittedNames = groups.omitted.map((g) => g.title).join(", ");
+  record?.description ?? ls?.lede ?? `Engine hardware kits for the ${displayName}. Confirm your engine, or look up your vehicle, and add the kit to your cart.`;
 ---
 <Site {title} {description} {canonical} current="kits">
   <section class="sec tight">
     <div class="wrap">
-      <div class="crumb"><a href="/">Home</a><span>/</span><a href="/hardware-kits">Hardware Kits</a><span>/</span><b>{displayName}</b></div>
-      <p class="eyebrow">Shop by vehicle</p>
-      <h1 class="h1-page">Hardware kits for the {displayName}</h1>
+      <div class="crumb"><a href="/">Home</a><span>/</span><a href="/hardware-kits">Hardware Kits</a><span>/</span>{ls && <><a href={`/ls-engines#${slug(group.code)}`}>GM LS engines</a><span>/</span></>}<b>{displayName}</b></div>
+      <p class="eyebrow">Shop by engine</p>
+      <h1 class="h1-page">{ls ? ls.heading : `Hardware kits for the ${displayName}`}</h1>
       <p class="lede">{lede}</p>
+      {ls && (
+        <>
+          <dl class="ls-facts">
+            <div><dt>RPO code</dt><dd>{group.code}</dd></div>
+            <div><dt>Displacement</dt><dd>{ls.displacement}</dd></div>
+            <div><dt>Vehicle years</dt><dd>{yearsLabel(group)}</dd></div>
+            <div><dt>Block</dt><dd>{ls.block}</dd></div>
+            {ls.vin8 && <div><dt>VIN 8th character</dt><dd>{ls.vin8}</dd></div>}
+          </dl>
+          {ls.vin8 && <p class="muted">Treat the VIN character as a guide, and check the RPO label if you can.</p>}
+          {ls.notes.map((n) => <p class="muted">{n}</p>)}
+          <p class="muted"><a href="/ls-engines">Not an {group.code}? See all GM LS engines</a></p>
+        </>
+      )}
     </div>
   </section>
 
-  <VehiclePicker platform={platform} headingId="filter-h" />
+  <FitPanel platform={group} />
 
   <section class="sec">
     <div class="wrap">
@@ -69,14 +87,14 @@ const omittedNames = groups.omitted.map((g) => g.title).join(", ");
       <div class="sec-head" style="margin-bottom:8px;">
         <h2 data-heading-platform>{groups.total} {groups.total === 1 ? "kit fits" : "kits fit"} the {displayName}</h2>
         <h2 data-heading-vehicle hidden>{groups.total} {groups.total === 1 ? "kit fits" : "kits fit"} your <span data-vehicle-model></span></h2>
-        <p class="lede">Grouped by the system they belong to. Systems with no fitting kits aren’t shown.</p>
-        {groups.omitted.length > 0 && <p class="spec" style="margin-top:14px;">No fit for this platform: {omittedNames}</p>}
       </div>
 
-      <nav class="jump" aria-label="Jump to system">
-        <span class="chip-label">Jump to</span>
-        {groups.shown.map((g) => <a class="chip" href={`#kits-${g.id}`}>{g.title}</a>)}
-      </nav>
+      {groups.shown.length > 1 && (
+        <nav class="jump" aria-label="Jump to system">
+          <span class="chip-label">Jump to</span>
+          {groups.shown.map((g) => <a class="chip" href={`#kits-${g.id}`}>{g.title}</a>)}
+        </nav>
+      )}
 
       {groups.shown.map((g) => (
         <section class="sysgroup" id={`kits-${g.id}`} aria-labelledby={`kits-${g.id}-h`}>
@@ -89,19 +107,28 @@ const omittedNames = groups.omitted.map((g) => g.title).join(", ");
           </div>
         </section>
       ))}
+
+      {vehicles.length > 0 && (
+        <div class="fit-vehicles">
+          <h3>Vehicles that came with this engine</h3>
+          <p class="muted">{vehicles.join(" · ")}</p>
+        </div>
+      )}
     </div>
   </section>
 
-  <section class="sec tight alt">
+  <VehiclePicker platform={platform} headingId="filter-h" />
+
+  <section class="sec tight">
     <div class="wrap">
       <div class="cta-banner">
         <div>
-          <h2>Can’t find your vehicle?</h2>
-          <p class="muted">Send us the year, model and engine and we’ll build the kit list for you.</p>
+          <h2>Can’t find your engine?</h2>
+          <p class="muted">Send us the year, model and engine and we’ll tell you what we have for it.</p>
         </div>
         <div class="btn-row">
-          <a class="btn btn-primary" href="/about">Contact us</a>
-          <a class="btn btn-outline" href="/hardware-kits">All platforms</a>
+          <a class="btn btn-primary" href="/about#contact">Contact us</a>
+          <a class="btn btn-outline" href="/hardware-kits">All engines</a>
         </div>
       </div>
     </div>

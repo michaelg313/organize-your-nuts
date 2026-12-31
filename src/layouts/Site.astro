@@ -11,14 +11,14 @@
  * count is on every page (src/scripts/cart-count.js).
  *
  * Phase 6: the ☰ menu works at phone width (src/scripts/nav-menu.js), and the
- * footer lists every platform page on every page (it was kits-only). Things
+ * footer lists every kit page on sale, on every page (it was kits-only). Things
  * the hi-fi didn't design live in shared/site-additions.css, loaded right
  * after site.css, which stays byte-for-byte the hi-fi.
  */
 import "../styles/site.css";
 import "../styles/shared/site-additions.css";
 import { storefrontPublicConfig, loadCatalog } from "../lib/shopify.js";
-import { platforms } from "../lib/fitment.js";
+import { availablePlatforms } from "../lib/fitment.js";
 import { business } from "../lib/business.js";
 
 interface Props {
@@ -99,8 +99,9 @@ const vercelAnalytics = process.env.VERCEL === "1";
           <p class="muted" style="max-width:34ch;">Automotive fastener kits and hardware storage{business.shipsFrom ? `, shipped from ${business.shipsFrom.state}` : ""}.</p>
         </div>
         <div><h3>Hardware Kits</h3><ul>
-          <li><a href="/hardware-kits">Shop by vehicle</a></li>
-          {platforms.map((p) => <li><a href={`/hardware-kits/${p.handle}`}>{p.display_name}</a></li>)}
+          <li><a href="/hardware-kits">Shop by engine</a></li>
+          <li><a href="/ls-engines">GM LS engines by RPO code</a></li>
+          {availablePlatforms.map((p) => <li><a href={`/hardware-kits/${p.handle}`}>{p.display_name}</a></li>)}
         </ul></div>
         <div><h3>Storage</h3><ul>
           <li><a href="/hardware-storage/bins">Bins</a></li>

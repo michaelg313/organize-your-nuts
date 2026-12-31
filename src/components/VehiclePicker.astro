@@ -8,6 +8,9 @@
  * `platform` is the handle of the page this picker sits on, or null on the
  * /hardware-kits index. The script uses it to decide whether a chosen vehicle
  * belongs to this page or needs a different platform's page.
+ *
+ * Since ADR-004 this is the helper, not the main path: it sits below the engine
+ * tiles or the kits, under "Not sure which engine?".
  */
 import { makes } from "../lib/fitment.js";
 
@@ -18,20 +21,17 @@ interface Props {
 const { platform, headingId } = Astro.props;
 const makeOptions = makes();
 ---
-<section class="sec tight alt" aria-labelledby={headingId}>
+<section class="sec tight alt" id="vehicle" aria-labelledby={headingId}>
   <div class="wrap">
-    <h2 id={headingId} class="vh">Vehicle filter</h2>
+    <div class="sec-head">
+      <h2 id={headingId}>Not sure which engine? Look up your vehicle.</h2>
+    </div>
     <form class="filter-panel" data-picker data-platform={platform ?? ""} action="/hardware-kits" method="get" novalidate>
       <div class="chip-row">
         <span class="chip-label">Your vehicle</span>
         <span class="spec" data-chip-empty>Not set yet</span>
         <span class="veh-chip" data-chip hidden><span class="tick" aria-hidden="true">&#10003;</span> <span data-chip-text></span></span>
         <a class="link-edit" href={platform ? `/hardware-kits/${platform}` : "/hardware-kits"} data-change hidden>Change vehicle</a>
-      </div>
-      <!-- shown by add-to-cart.js when "Add to cart" is pressed before a vehicle is set -->
-      <div class="notice" data-need-vehicle hidden role="status" style="margin:16px 0 0;">
-        <span class="nmark" aria-hidden="true">!</span>
-        <p>Choose your vehicle first — we note it on your order.</p>
       </div>
       <div class="filter-grid">
         <label class="field"><span class="lab">Make</span>
@@ -50,9 +50,14 @@ const makeOptions = makes();
           <select class="ctl" name="engine" data-sel="engine" disabled><option value="">Select engine</option></select>
         </label>
       </div>
+      <!-- shown by kits-picker.js for a vehicle that is easy to get wrong -->
+      <div class="notice" data-vehicle-warning hidden role="status" style="margin:16px 0 0;">
+        <span class="nmark" aria-hidden="true">!</span>
+        <p data-vehicle-warning-text></p>
+      </div>
       <div class="filter-foot">
-        <p class="note">Set your vehicle once and it applies to every result below. It stays with you through the cart.</p>
-        <button class="btn btn-primary" type="submit" data-submit disabled>Update results</button>
+        <p class="note">This works when the engine is the one the vehicle came with. We note your vehicle on the order.</p>
+        <button class="btn btn-primary" type="submit" data-submit disabled>Show my kit</button>
       </div>
     </form>
   </div>

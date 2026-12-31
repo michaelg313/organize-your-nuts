@@ -5,6 +5,7 @@
    .cta-banner moved to ../shared/cta-banner.css in Phase 4 (it is used by
    Home and Hardware Kits); imported below so this file still styles Home fully. */
 @import "../shared/cta-banner.css";
+@import "../shared/notice.css"; /* ADR-004: the vehicle lookup's messages */
 
 /* ─────────── PAGE: Home ─────────── */
 /* quick vehicle entry — the on-ramp, Home only */

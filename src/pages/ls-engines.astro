@@ -1,0 +1,115 @@
+---
+/**
+ * /ls-engines — GM LS engines by RPO code (ADR-005).
+ *
+ * The seven codes with their facts and, per year split, a plain link to the kit
+ * page or "Not available yet". Everything a search engine needs is in the HTML;
+ * each code has an anchor (/ls-engines#lq4).
+ *
+ * src/scripts/ls-engines.js adds the code → year chooser, and explains itself
+ * to a shopper sent here by the vehicle lookup for a kit that isn't on sale.
+ */
+import Site from "../layouts/Site.astro";
+import { groupsForCode, lsCodes, slug, yearsLabel } from "../lib/fitment.js";
+import "../styles/pages/hardware-kits.css";
+
+const canonical = new URL("/ls-engines", Astro.site).href;
+const codes = lsCodes.map((c) => {
+  const groups = groupsForCode(c.code);
+  return { ...c, id: slug(c.code), groups, years: yearsLabel({ year_start: groups[0].year_start, year_end: groups.at(-1)!.year_end }) };
+});
+const split = codes.some((c) => c.groups.length > 1);
+---
+<Site
+  title="LS Engine Hardware Kits by RPO Code: LR4, LM7, LQ4, LQ9, LS1 | OrganizeYourNuts"
+  description="Find the right GM LS engine hardware kit by RPO code and year. LR4 4.8L, LM7 and LM4 5.3L, LQ4 and LQ9 6.0L, LS1 5.7L and LS3 6.2L, with block material and VIN character."
+  {canonical}
+  current="kits"
+>
+  <section class="sec tight">
+    <div class="wrap">
+      <div class="crumb"><a href="/">Home</a><span>/</span><a href="/hardware-kits">Hardware Kits</a><span>/</span><b>GM LS engines</b></div>
+      <p class="eyebrow">Shop by engine</p>
+      <h1 class="h1-page">GM LS engine hardware kits by RPO code</h1>
+      <p class="lede">GM gave each LS engine a three-character RPO code, such as LM7 or LQ4. Find yours on the RPO label of the vehicle the engine came from, then pick the year of that vehicle &mdash; not the car the engine is going into.</p>
+      <p class="muted" style="margin-top:12px;">No label? The 8th character of that vehicle&rsquo;s VIN can point to the engine. Treat it as a guide, and check the RPO label if you can. <a href="/hardware-kits#vehicle">Or look up your vehicle</a>.</p>
+
+      <!-- needs JavaScript, so it stays hidden without it; the list below has every link -->
+      <form class="filter-panel fit-panel" data-ls-chooser hidden style="margin-top:26px;">
+        <h2>Find your kit</h2>
+        <div class="filter-grid">
+          <label class="field"><span class="lab">RPO code</span>
+            <select class="ctl" data-ls-code autocomplete="off">
+              <option value="">Select code</option>
+              {codes.map((c) => <option value={c.code}>{c.code} &middot; {c.displacement}</option>)}
+            </select>
+          </label>
+          <label class="field"><span class="lab">Vehicle year</span>
+            <select class="ctl" data-ls-year autocomplete="off" disabled><option value="">Select year</option></select>
+          </label>
+        </div>
+        <button class="btn btn-primary" type="submit" data-ls-go disabled>Find my kit</button>
+        <div class="notice" data-ls-result hidden role="status">
+          <span class="nmark" aria-hidden="true">!</span>
+          <p><span data-ls-result-text></span> <a href="/about#contact">Contact us</a> about it.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <section class="sec tight alt" aria-labelledby="codes-h">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2 id="codes-h">GM LS engines, code by code</h2>
+        {split && <p class="lede">GM changed the head bolts around 2004, so most codes have two kits. For a 2004 engine we ask what the bolts look like before you order.</p>}
+      </div>
+
+      <!-- moved into the right code's card by the script when the vehicle lookup sends someone here -->
+      <div class="notice" data-ls-vehicle hidden role="status">
+        <span class="nmark" aria-hidden="true">!</span>
+        <p><span data-ls-vehicle-text></span> <a href="/about#contact">Contact us</a> about it.</p>
+      </div>
+
+      <div class="grid g2">
+        {codes.map((c) => (
+          <article class="card ls-code" id={c.id} aria-labelledby={`${c.id}-h`}>
+            <h3 id={`${c.id}-h`}>{c.code} <span class="muted">{c.displacement}</span></h3>
+            <dl class="ls-facts">
+              <div><dt>Generation</dt><dd>{c.generation}</dd></div>
+              <div><dt>Block</dt><dd>{c.block}</dd></div>
+              <div><dt>Vehicle years</dt><dd>{c.years}</dd></div>
+              {c.vin8 && <div><dt>VIN 8th character</dt><dd>{c.vin8}</dd></div>}
+            </dl>
+            {c.notes.map((n) => <p class="muted">{n}</p>)}
+            <ul class="ls-kits">
+              {c.groups.map((g) => (
+                <li>
+                  {g.available
+                    ? <a href={`/hardware-kits/${g.handle}`}>{c.code} hardware kit, {yearsLabel(g)} <span aria-hidden="true">&rarr;</span></a>
+                    : <><span>{c.code} kit, {yearsLabel(g)}</span> <span class="ls-off"><span class="tag">Not available yet</span> <a href="/about#contact" aria-label={`Contact us about the ${c.code} kit, ${yearsLabel(g)}`}>Contact us</a></span></>}
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="sec tight">
+    <div class="wrap">
+      <div class="cta-banner">
+        <div>
+          <h2>Not sure which engine you have?</h2>
+          <p class="muted">Look up the vehicle it came from, or send us what you know and we&rsquo;ll help you work it out.</p>
+        </div>
+        <div class="btn-row">
+          <a class="btn btn-primary" href="/hardware-kits#vehicle">Look up your vehicle</a>
+          <a class="btn btn-outline" href="/about#contact">Contact us</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Site>
+
+<script src="../scripts/ls-engines.js"></script>

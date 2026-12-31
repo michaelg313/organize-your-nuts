@@ -3,13 +3,16 @@
  *
  * States (all in src/pages/cart.astro): loading → empty | full, plus an error
  * box if Shopify can't be reached. Lines follow hi-fi template ⑤:
- *   - kit lines show their system, platform and "✓ Fits your <model>", taken
- *     from the line's own attributes — the same values that go on the order
- *   - storage lines have no attributes and no fits badge
- * The Fitment row at the top lists each distinct vehicle in the cart.
+ *   - a line is a kit when its Shopify product has a System (ADR-004 §8), and
+ *     storage when it doesn't
+ *   - a kit bought by vehicle says "✓ Fits your <model>"; one bought by engine
+ *     says "For <engine group>" — the cart never claims a vehicle it wasn't told.
+ *     Both come from the line's own attributes, the same values that go on the order
+ *   - storage lines have no attributes and no badge
+ * The Fitment row at the top lists each distinct vehicle or engine in the cart.
  */
 import { getCart, updateLine, removeLine } from "../lib/cart.js";
-import { describeVehicle, platformName, toQuery } from "../lib/fitment.js";
+import { describeVehicle, findPlatform, isAvailable, toQuery } from "../lib/fitment.js";
 
 const $ = (sel) => document.querySelector(sel);
 const el = {
@@ -61,6 +64,15 @@ function h(tag, attrs = {}, ...children) {
   return node;
 }
 
+/** The engine group's name, or null if the site no longer has it (an old cart). */
+const groupName = (line) => (line.platform && findPlatform(line.platform)?.display_name) || null;
+
+/** What a kit line was bought for, in words. null for storage. */
+function boughtFor(line) {
+  if (!line.system) return null;
+  return line.vehicle ? describeVehicle(line.vehicle) : groupName(line);
+}
+
 function render(cart) {
   el.loading.hidden = true;
 
@@ -76,17 +88,18 @@ function render(cart) {
   const n = cart.totalQuantity;
   el.heading.textContent = `Your cart · ${n} ${n === 1 ? "item" : "items"}`;
 
-  // Fitment row: every distinct vehicle on a kit line.
-  const vehicles = [...new Map(cart.lines.filter((l) => l.vehicle).map((l) => [describeVehicle(l.vehicle), l])).values()];
+  // Fitment row: every distinct vehicle or engine on a kit line.
+  const fits = [...new Map(cart.lines.filter(boughtFor).map((l) => [boughtFor(l), l])).values()];
   el.vehicles.replaceChildren(
-    ...vehicles.map((l) => h("span", { class: "veh-chip" }, h("span", { class: "tick", "aria-hidden": "true" }, "✓"), ` ${describeVehicle(l.vehicle)}`)),
+    ...fits.map((l) => h("span", { class: "veh-chip" }, l.vehicle ? h("span", { class: "tick", "aria-hidden": "true" }, "✓") : null, ` ${boughtFor(l)}`)),
   );
-  el.fitment.hidden = vehicles.length === 0;
-  el.heading.classList.toggle("has-fitment", vehicles.length > 0);
+  el.fitment.hidden = fits.length === 0;
+  el.heading.classList.toggle("has-fitment", fits.length > 0);
 
-  // "Keep shopping kits" goes back to the vehicle's own page when there's one vehicle.
-  el.keepShopping.href = vehicles.length === 1 && vehicles[0].platform
-    ? `/hardware-kits/${vehicles[0].platform}${toQuery(vehicles[0].vehicle)}`
+  // "Keep shopping kits" goes back to the kit page when there's one vehicle or engine.
+  const only = fits.length === 1 && isAvailable(fits[0].platform) ? fits[0] : null;
+  el.keepShopping.href = only
+    ? `/hardware-kits/${only.platform}${only.vehicle ? toQuery(only.vehicle) : ""}`
     : "/hardware-kits";
 
   el.lines.replaceChildren(...cart.lines.map(lineCard));
@@ -108,14 +121,24 @@ function render(cart) {
 }
 
 function lineCard(line) {
-  const isKit = Boolean(line.vehicle);
+  const isKit = Boolean(line.system);
+  const group = groupName(line);
   const photo = line.image
     ? h("img", { class: "line-photo", src: line.image.url, alt: line.image.alt, width: line.image.width, height: line.image.height, loading: "lazy", decoding: "async" })
     : h("div", { class: "ph ph-line ph-sm", role: "img", "aria-label": `Placeholder: ${isKit ? "Kit" : "Item"}`, "data-label": `${isKit ? "Kit" : "Item"} · 1:1` });
 
   const meta = isKit
-    ? [line.systemTitle ?? "Kit", line.platform ? platformName(line.platform) : null].filter(Boolean).join(" · ")
+    ? [
+        line.systemTitle ?? "Kit",
+        line.vehicle ? group : line.engineYear && `Engine year ${line.engineYear}`,
+        line.headBolts && `Head bolts: ${line.headBolts}`,
+      ].filter(Boolean).join(" · ")
     : "Storage";
+
+  const badge = !isKit ? null
+    : line.vehicle ? h("span", { class: "fits" }, h("span", { "aria-hidden": "true" }, "✓"), ` Fits your ${line.vehicle.model}`)
+    : group ? h("span", { class: "fits" }, `For ${group}`)
+    : null;
 
   // Shopify keeps an out-of-stock item as a line with quantity 0: no quantity to
   // choose, just the ✕ — and it isn't included at checkout.
@@ -132,7 +155,7 @@ function lineCard(line) {
     h("div", {},
       h("h3", { class: "l-name" }, line.title),
       h("div", { class: "l-meta" }, meta),
-      isKit ? h("span", { class: "fits" }, h("span", { "aria-hidden": "true" }, "✓"), ` Fits your ${line.vehicle.model}`) : null,
+      badge,
       soldOut ? h("p", { class: "err" }, "Out of stock right now — it won’t be included at checkout.") : null,
     ),
     soldOut

@@ -10,7 +10,7 @@ indexable per-platform URLs. That decision, and everything downstream of it, is 
 > **This document was written at the end of Phase 1 and has not been revised since.** Phases 2–4
 > are complete or in review: Shopify holds the data model (see
 > [docs/PHASE-2-SHOPIFY-CHECKLIST.md](docs/PHASE-2-SHOPIFY-CHECKLIST.md)), `fitment/vehicle-map.json`
-> holds 59 real rules over 4 platforms, and the site is an Astro project with its first route,
+> holds the vehicle rules, and the site is an Astro project with its first route,
 > `/hardware-kits/<platform>`. **For the current state, layout and commands, read
 > [README.md](README.md).** The sections below are accurate as history and as design reference;
 > where they say "not built yet", check the README.

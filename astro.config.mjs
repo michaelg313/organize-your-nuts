@@ -11,7 +11,7 @@ export default defineConfig({
   // live site (ADR-002 §2.2).
   output: "static",
 
-  // Canonical URLs have no trailing slash (/hardware-kits/ls-gen3-early).
+  // Canonical URLs have no trailing slash (/hardware-kits/lq4-early).
   // 'ignore' lets both spellings resolve in the dev server; vercel.json makes
   // production redirect the slashed spelling to the bare one.
   trailingSlash: "ignore",

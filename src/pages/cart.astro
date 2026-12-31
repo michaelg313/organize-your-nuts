@@ -25,7 +25,7 @@ const canonical = new URL("/cart", Astro.site).href;
       <div class="crumb"><a href="/">Home</a><span>/</span><b>Cart</b></div>
       <h1 class="h1-page" data-cart-heading>Your cart</h1>
       <div class="chip-row" data-cart-fitment hidden>
-        <!-- one .veh-chip per distinct vehicle on a kit line (usually one) -->
+        <!-- one .veh-chip per distinct vehicle or engine on a kit line (usually one) -->
         <span class="chip-label">Fitment</span>
         <span data-cart-vehicles class="chip-row"></span>
         <span class="muted" style="font-size:12.5px;">Applies to kit items. Storage items fit any shop.</span>
@@ -73,7 +73,7 @@ const canonical = new URL("/cart", Astro.site).href;
       <div class="state" data-cart-empty hidden>
         <div class="badge-lg" aria-hidden="true">&#11041;</div>
         <h2>Your cart is empty</h2>
-        <p class="lede">Nothing in here yet. Start with the kits that fit your vehicle, or pick up storage to sort what you already have.</p>
+        <p class="lede">Nothing in here yet. Start with the kits that fit your engine, or pick up storage to sort what you already have.</p>
         <div class="btn-row">
           <a class="btn btn-primary" href="/hardware-kits">Shop hardware kits</a>
           <a class="btn btn-outline" href="/hardware-storage">Browse storage</a>
